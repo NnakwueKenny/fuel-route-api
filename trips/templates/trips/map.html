@@ -1,0 +1,60 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% if trip %}{{ trip.start.name }} to {{ trip.finish.name }}{% else %}Fuel stops for a road trip{% endif %}</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">
+  <link rel="stylesheet" href="{% static 'trips/map.css' %}">
+</head>
+<body>
+  <main class="sheet">
+    <form class="trip-form" action="{% url 'trip-map' %}">
+      <label>From <input name="start" value="{{ start }}" placeholder="Chicago, IL" required></label>
+      <label>To <input name="finish" value="{{ finish }}" placeholder="Dallas, TX" required></label>
+      <button>Plan fuel stops</button>
+    </form>
+
+    {% if error %}
+      <p class="error" role="alert">{{ error }}</p>
+    {% elif trip %}
+      <h1>{{ trip.start.name }} to {{ trip.finish.name }}</h1>
+      <p class="totals">
+        <strong>${{ trip.total_fuel_cost|floatformat:"2g" }}</strong>
+        for {{ trip.total_gallons|floatformat:1 }} gallons over {{ trip.distance_miles|floatformat:"0g" }} miles,
+        about {{ trip.drive_hours|floatformat:0 }} hours of driving.
+      </p>
+
+      <table>
+        <thead>
+          <tr><th>Mile</th><th>Stop</th><th class="number">Gallons</th><th class="number">Cost</th></tr>
+        </thead>
+        <tbody>
+          {% for stop in trip.fuel_stops %}
+            <tr data-stop="{{ forloop.counter0 }}">
+              <td><span class="milepost">{{ stop.mile|floatformat:0 }}</span></td>
+              <td>
+                <button type="button">{{ stop.name }}</button>
+                <small>{% if stop.note %}{{ stop.note }}{% else %}{{ stop.address }}, {{ stop.city }}, {{ stop.state }}{% endif %}</small>
+              </td>
+              <td class="number">{{ stop.gallons|floatformat:1 }}<small>at ${{ stop.price_per_gallon|floatformat:3 }}</small></td>
+              <td class="number">${{ stop.cost|floatformat:2 }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <p class="footnote">Stations are shown at the centre of their town, because the price file has no exact positions.</p>
+    {% else %}
+      <p>Enter two places in the USA to see the drive, the cheapest places to fill up on the way and what the fuel will cost.</p>
+      <p>The truck does 10 miles to the gallon and 500 miles on a full tank.</p>
+    {% endif %}
+  </main>
+
+  <div id="map" role="region" aria-label="Map of the route and fuel stops"></div>
+
+  {% if trip %}{{ trip|json_script:"trip" }}{% endif %}
+  <script src="{% static 'vendor/leaflet/leaflet.js' %}"></script>
+  <script src="{% static 'trips/map.js' %}"></script>
+</body>
+</html>
