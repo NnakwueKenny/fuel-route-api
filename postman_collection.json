@@ -1,0 +1,126 @@
+{
+  "info": {
+    "name": "Fuel route API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8000"
+    }
+  ],
+  "item": [
+    {
+      "name": "Coast to coast",
+      "request": {
+        "method": "GET",
+        "description": "Send it twice: the second answer comes from the cache.",
+        "url": {
+          "raw": "{{base_url}}/api/route/?start=New York, NY&finish=Los Angeles, CA",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "route",
+            ""
+          ],
+          "query": [
+            {
+              "key": "start",
+              "value": "New York, NY"
+            },
+            {
+              "key": "finish",
+              "value": "Los Angeles, CA"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "A shorter trip",
+      "request": {
+        "method": "GET",
+        "description": "",
+        "url": {
+          "raw": "{{base_url}}/api/route/?start=Chicago, IL&finish=Dallas, TX",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "route",
+            ""
+          ],
+          "query": [
+            {
+              "key": "start",
+              "value": "Chicago, IL"
+            },
+            {
+              "key": "finish",
+              "value": "Dallas, TX"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Gaps in the price file",
+      "request": {
+        "method": "GET",
+        "description": "Stops with a note use the price of the nearest station on file.",
+        "url": {
+          "raw": "{{base_url}}/api/route/?start=Los Angeles, CA&finish=Seattle, WA",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "route",
+            ""
+          ],
+          "query": [
+            {
+              "key": "start",
+              "value": "Los Angeles, CA"
+            },
+            {
+              "key": "finish",
+              "value": "Seattle, WA"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Outside the USA",
+      "request": {
+        "method": "GET",
+        "description": "400 with a message.",
+        "url": {
+          "raw": "{{base_url}}/api/route/?start=Chicago, IL&finish=London, UK",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "route",
+            ""
+          ],
+          "query": [
+            {
+              "key": "start",
+              "value": "Chicago, IL"
+            },
+            {
+              "key": "finish",
+              "value": "London, UK"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
