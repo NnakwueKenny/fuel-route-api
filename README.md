@@ -66,26 +66,48 @@ Import `postman_collection.json` into Postman for this and a few other requests.
 
 When something is wrong you get `{"detail": "..."}` with a 400 (place not found in the USA), 422 (no road between the two) or 502 (routing or address service down).
 
-## How it works
+## How the code is organised
 
-1. **Find the two places** (`places.py`). A city and state is looked up in our own table. Anything else, such as a street address, goes to Nominatim, limited to the USA.
-2. **Get the drive** (`osrm.py`). One request to [OSRM](https://project-osrm.org/) returns the distance, the time and the full line of the road.
-3. **Find stations near the road** (`stations.py`). We walk along the line a mile at a time and keep every station within 10 miles of it, along with the mile it sits at.
-4. **Choose where to fill up** (`fuel.py`). We go through the stations in order, keeping track of the least it can cost to be at each point with each amount of fuel in the tank. The cheapest way to reach the finish tells us which stops to make and how much to buy.
-5. **Remember the answer** (`planner.py`). The same trip asked for again comes from the cache.
+It is one Django app in layers. Each layer has one job, and only talks to the ones below it.
+
+```
+config/                  settings and the top-level URLs
+data/                    Spotter's price file and the list of US cities
+trips/
+  api/                   the JSON endpoint: URLs, view, serializers, error codes
+  web/                   the map page: URL and view, showing the answer the API gives
+  services/              the decisions, with no HTTP and no SQL
+    trip_planner.py          runs the steps in order
+    cached_trip_planner.py   remembers finished trips
+    place_finder.py          "Dallas, TX" to a point on the map
+    station_finder.py        which stations are near the road
+    fuel_optimiser.py        where to fill up, and how much to buy
+    fuel_data_importer.py    cleans and loads the two data files
+  repositories/          every database query: cities and stations
+  clients/               every outside call: OSRM and Nominatim
+  domain/                plain Python objects and errors that all layers share
+  dependencies.py        builds the services and passes in what each one needs
+  models.py              the two database tables
+  management/commands/   load_fuel_data
+  templates/, static/    the map page's HTML, CSS and JavaScript
+  tests/                 the same folders as above
+```
+
+The services are given their repositories and clients when they are created, so the tests can hand them stand-ins, and swapping OSRM for another routing service means one new client and one changed line in `dependencies.py`.
+
+## What happens to a request
+
+1. **The view** (`api/views.py`) checks that a start and a finish were sent, and asks the planner for the trip.
+2. **The cached planner** returns the answer straight away if it has planned this trip before.
+3. **The place finder** looks up each place in our own `City` table. Anything that isn't a city and state, such as a street address, goes to Nominatim, limited to the USA.
+4. **The OSRM client** makes the one routing call. It returns the distance, the time and the full line of the road.
+5. **The station finder** walks along the line a mile at a time and keeps every station within 10 miles of it, along with the mile it sits at.
+6. **The fuel optimiser** goes through those stations in order, keeping track of the least it can cost to be at each point with each amount of fuel in the tank. The cheapest way to reach the finish tells us which stops to make and how much to buy.
+7. **The serializer** (`api/serializers.py`) turns the finished trip into JSON.
 
 A trip between two cities makes one call to an outside service. Each street address adds one, so the most is three. A repeated trip makes none.
 
-On a test line of 38,000 points from New York to Los Angeles, this work takes around 100 ms on top of the routing call. The first request after a start takes about as long again, to load the stations. A repeat takes a few milliseconds.
-
-## Repository map
-
-- `trips/`: the app, with one module for each step above
-- `trips/management/commands/load_fuel_data.py`: loads the cities and the prices
-- `trips/templates/` and `trips/static/`: the map page
-- `trips/tests/`: the tests, with `test_api.py` covering a whole trip
-- `data/`: Spotter's price file and the list of US cities
-- `config/`: Django settings and URLs
+On a test line of 38,000 points from New York to Los Angeles, our own work takes around 100 ms on top of the routing call. The first request after a start takes about as long again, to load the stations. A repeat takes a few milliseconds.
 
 ## Choices worth knowing about
 
