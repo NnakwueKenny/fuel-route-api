@@ -1,11 +1,15 @@
-"""Stand-ins for OSRM, so the tests never touch the network."""
+"""Test data, and stand-ins for OSRM so the tests never touch the network."""
+
+from __future__ import annotations
 
 from itertools import pairwise
 from unittest.mock import Mock
 
-from trips.geo import METRES_PER_MILE, miles_between
-from trips.osrm import Route
-from trips.stations import FuelOption, load_stations, stations_by_square
+from trips.domain.entities import FuelOption, Route, Vehicle
+from trips.domain.geo import METRES_PER_MILE, miles_between
+
+
+TRUCK = Vehicle(range_miles=500, miles_per_gallon=10)
 
 
 def line_through(*points, steps=200):
@@ -29,6 +33,7 @@ def route_through(*points, steps=200):
 
 
 def osrm_reply(*points):
+    """What requests.get() returns when OSRM finds a route through these points."""
     route = route_through(*points)
     body = {
         "code": "Ok",
@@ -48,8 +53,3 @@ def option(mile, price, **extra):
     return FuelOption(
         mile=mile, price=price, latitude=0, longitude=0, miles_from_road=0, **details, **extra
     )
-
-
-def forget_stations():
-    load_stations.cache_clear()
-    stations_by_square.cache_clear()

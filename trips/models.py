@@ -4,7 +4,7 @@ from django.db import models
 
 
 class City(models.Model):
-    # What lookups match on, see places.search_name().
+    # What lookups match on, see repositories/cities.py.
     search_name = models.CharField(max_length=100)
     name = models.CharField(max_length=100)
     state = models.CharField(max_length=2)

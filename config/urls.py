@@ -1,9 +1,7 @@
-from django.urls import path
-
-from trips.views import TripMapView, TripView
+from django.urls import include, path
 
 
 urlpatterns = [
-    path("api/route/", TripView.as_view(), name="trip"),
-    path("", TripMapView.as_view(), name="trip-map"),
+    path("api/", include("trips.api.urls")),
+    path("", include("trips.web.urls")),
 ]

@@ -1,72 +1,75 @@
 import random
 from functools import cache
 from math import inf
+from unittest import TestCase
 
-from django.test import SimpleTestCase, override_settings
-
-from trips.fuel import plan_purchases
-
-from .helpers import option
+from trips.services.fuel_optimiser import FuelOptimiser
+from trips.tests.helpers import TRUCK, option
 
 
-def bought(purchases):
-    return [(p.option.mile, p.gallons) for p in purchases]
+def choose_stops(options, trip_miles, cost_of_stopping=5):
+    optimiser = FuelOptimiser(TRUCK, start_radius_miles=25, cost_of_stopping=cost_of_stopping)
+    return optimiser.choose_stops(options, trip_miles)
 
 
-def total(purchases):
-    return sum(p.gallons * p.option.price for p in purchases)
+def bought(stops):
+    return [(stop.option.mile, stop.gallons) for stop in stops]
 
 
-class PlanPurchasesTests(SimpleTestCase):
+def total(stops):
+    return sum(stop.gallons * stop.option.price for stop in stops)
+
+
+class FuelOptimiserTests(TestCase):
     def test_short_trip_is_one_stop_at_the_start(self) -> None:
-        purchases = plan_purchases([option(0, 3.00), option(100, 3.10)], 200)
+        stops = choose_stops([option(0, 3.00), option(100, 3.10)], 200)
 
-        self.assertEqual(bought(purchases), [(0, 20)])
-        self.assertEqual(purchases[0].cost, 60.00)
+        self.assertEqual(bought(stops), [(0, 20)])
+        self.assertEqual(stops[0].cost, 60.00)
 
     def test_buys_just_enough_to_reach_a_much_cheaper_station(self) -> None:
-        purchases = plan_purchases([option(0, 4.00), option(200, 3.00)], 600)
+        stops = choose_stops([option(0, 4.00), option(200, 3.00)], 600)
 
-        self.assertEqual(bought(purchases), [(0, 20), (200, 40)])
+        self.assertEqual(bought(stops), [(0, 20), (200, 40)])
 
     def test_fills_up_before_a_dearer_stretch(self) -> None:
-        purchases = plan_purchases([option(0, 3.00), option(400, 4.00)], 800)
+        stops = choose_stops([option(0, 3.00), option(400, 4.00)], 800)
 
         # A full tank is 49.9 gallons: one mile is held back for rounding.
-        self.assertEqual(bought(purchases), [(0, 49.9), (400, 30.1)])
+        self.assertEqual(bought(stops), [(0, 49.9), (400, 30.1)])
 
     def test_does_not_stop_to_save_pennies(self) -> None:
         options = [option(0, 3.00), option(100, 2.99)]
 
-        self.assertEqual(bought(plan_purchases(options, 300)), [(0, 30)])
-        with override_settings(COST_OF_STOPPING=0):
-            self.assertEqual(bought(plan_purchases(options, 300)), [(0, 10), (100, 20)])
+        self.assertEqual(bought(choose_stops(options, 300)), [(0, 30)])
+        self.assertEqual(
+            bought(choose_stops(options, 300, cost_of_stopping=0)), [(0, 10), (100, 20)]
+        )
 
     def test_first_stop_near_the_start_pays_for_the_first_miles_too(self) -> None:
-        purchases = plan_purchases([option(0, 3.50), option(20, 3.00)], 300)
+        stops = choose_stops([option(0, 3.50), option(20, 3.00)], 300)
 
-        self.assertEqual(bought(purchases), [(20, 30)])
+        self.assertEqual(bought(stops), [(20, 30)])
 
     def test_gallons_match_the_distance_exactly(self) -> None:
-        purchases = plan_purchases([option(0, 3.00), option(340.4, 2.50)], 700.37)
+        stops = choose_stops([option(0, 3.00), option(340.4, 2.50)], 700.37)
 
-        self.assertAlmostEqual(sum(p.gallons for p in purchases), 70.04)
+        self.assertAlmostEqual(sum(stop.gallons for stop in stops), 70.04)
 
     def test_never_drives_further_than_the_tank_allows(self) -> None:
         rng = random.Random(7)
         for _ in range(100):
             options, trip_miles = random_trip(rng, longest=3000, spacing=60)
             fuel = here = 0
-            for purchase in plan_purchases(options, trip_miles):
-                mile = 0 if purchase.option.mile <= 25 else purchase.option.mile
+            for stop in choose_stops(options, trip_miles):
+                mile = 0 if stop.option.mile <= 25 else stop.option.mile
                 fuel -= mile - here
                 self.assertGreaterEqual(fuel, -1)
-                fuel += purchase.gallons * 10
+                fuel += stop.gallons * 10
                 self.assertLessEqual(fuel, 500)
                 here = mile
             self.assertAlmostEqual(fuel, trip_miles - here, delta=0.1)
 
-    @override_settings(COST_OF_STOPPING=0)
     def test_matches_a_search_that_tries_everything(self) -> None:
         self.compare_with_brute_force(stop_cost=0)
 
@@ -77,12 +80,10 @@ class PlanPurchasesTests(SimpleTestCase):
         rng = random.Random(42)
         for _ in range(60):
             options, trip_miles = random_trip(rng, longest=2500, spacing=100)
-            purchases = plan_purchases(options, trip_miles)
+            stops = choose_stops(options, trip_miles, stop_cost)
 
             expected = brute_force(options, trip_miles, stop_cost)
-            self.assertAlmostEqual(
-                total(purchases) + stop_cost * len(purchases), expected, places=6
-            )
+            self.assertAlmostEqual(total(stops) + stop_cost * len(stops), expected, places=6)
 
 
 def random_trip(rng, longest, spacing):
